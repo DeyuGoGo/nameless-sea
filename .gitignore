@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+node_modules/
+# 產圖原稿與指令只留在本機
+/art/
+/tools/art/
+/筆記.md
