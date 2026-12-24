@@ -46,6 +46,7 @@ python3 tools/serve.py 8124
 | 大招、地板塌掉 | `src/game/ult.js`、`skirt.js`、`fall.js` |
 | 特效與傷害數字 | `src/game/fx.js`、`src/engine/particles.js` |
 | 光暈、模糊、調色 | `src/engine/post.js` |
+| 跑不動時自動降畫質 | `src/engine/pace.js` |
 | 介面與文字 | `src/ui/`、`style.css` |
 | 音效、音樂 | `src/audio/`、`tools/music/` |
 
@@ -69,7 +70,7 @@ node tools/bot.mjs 4 1200
 node tools/flow.mjs <存圖夾> 1440x900 title shop level chest evo boss0 boss1 boss2 ult trans pause down win
 ```
 
-拍各個畫面。
+拍各個畫面。測手機可以改成 `390x844`、`874x277`，前面加 `SAFE=0,62,20,62`（上,右,下,左）會模擬瀏海。
 
 ```bash
 node tools/reel.mjs <存圖夾> 1440x900 1 .5 2:190:名稱
