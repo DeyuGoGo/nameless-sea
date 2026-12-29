@@ -1,6 +1,8 @@
 // 全場共用的光照：所有實體、地面、布料都走同一套，畫面才會是同一張圖
 import * as THREE from '../../vendor/three.module.min.js';
 import { TU, TERR, liftAt } from '../world/terrain.js';
+/** 頂點程式用：主角的深度往鏡頭拉近一點。鏡頭壓低後，貼在她前面的魚才不會整隻蓋住她 */
+export const NEARER = 'uniform float uPull; float nearer(vec3 P,float k,float w){ vec4 q=projectionMatrix*viewMatrix*vec4(P+normalize(cameraPosition-P)*k*uPull,1.); return q.z/q.w*w; } ';
 export const LIGHTS = 8;
 /** 256×256 的亂數圖：雜訊用查表，比每次現算快很多 */
 function noiseTex(n = 256) {
@@ -19,9 +21,10 @@ export const G = {
  
   uLP: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)) }, uLC: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector3()) },
   uSpot: { value: [0, 1].map(() => new THREE.Vector4(0, 0, 7, 0)) }, uSpotC: { value: [0, 1].map(() => new THREE.Vector4(0, 0, 0, 0)) }, // 聚光燈：x、z、半徑、強度；顏色與地面高度
+  uPull: { value: 1 }, // 頭目戰時主角往鏡頭拉多近
   uInk: { value: 0 }, uLift: { value: new THREE.Color(0, 0, 0) },
   uDim: { value: 1 }, uMute: { value: new THREE.Vector2(1, 1) }, uArena: { value: 0 }, // 爆發時壓暗場景、佈景的彩度與亮度、頭目戰清場
-  uFoeRim: { value: new THREE.Color() }, uFoeDim: { value: new THREE.Color(1, 1, 1) }, uFoeInk: { value: new THREE.Color() }, uFace: { value: new THREE.Vector4(0, 0, 1, 1) }, // 敵人的邊光、描線、整體壓暗的顏色、主角臉在畫面上的位置
+  uFoeRim: { value: new THREE.Color() }, uFoeDim: { value: new THREE.Color(1, 1, 1) }, uFoeInk: { value: new THREE.Color() }, uFace: { value: new THREE.Vector4(0, 0, 1, 1) }, uFoe: { value: new THREE.Vector4(-9e3, 0, 1, 1) }, uFoeK: { value: new THREE.Vector2(1, 1) }, // 敵人的邊光、描線、整體壓暗的顏色、主角臉在畫面上的位置
 };
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
@@ -85,8 +88,11 @@ vec3 shade(vec3 alb, vec3 N, vec3 V, vec3 P, float gloss, float thru){
 `;
 /** 畫面的透明度頻道拿來記「這裡是主角」，半透明的東西都不准動它 */
 export const KEEP = { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation };
-/** 特效經過主角的臉就變淡，臉永遠看得到 */
-export const FACE = 'float faceFade(){ return mix(uFace.w,1.,smoothstep(.75,1.75,length((gl_FragCoord.xy-uFace.xy)/uFace.z))); }';
+/** 特效經過主角的臉、頭目的身體就變淡，兩個都永遠看得到。uFoe＝頭目在畫面上的橢圓，uFoeK＝身上剩多少、其他地方剩多少 */
+export const FACE = 'uniform vec4 uFoe; uniform vec2 uFoeK; float faceFade(){ return mix(uFace.w,1.,smoothstep(.95,2.6,length((gl_FragCoord.xy-uFace.xy)/uFace.z)))*mix(uFoeK.x,uFoeK.y,smoothstep(.80,1.30,length((gl_FragCoord.xy-uFoe.xy)*uFoe.zw))); }';
+export const FADE = { get uFace() { return G.uFace; }, get uFoe() { return G.uFoe; }, get uFoeK() { return G.uFoeK; } };
+/** 把顏色拉純：調色會把亮橘、亮黃壓成米白，發光的特效先過這裡，只有最亮的芯才留白 */
+export const PURE = 'vec3 pure(vec3 c){ float m=max(max(c.r,c.g),max(c.b,1e-3)); return m*pow(c/m,vec3(1.75)); }';
 /** 建一個接上共用光照的材質 */
 export function litMaterial({ uniforms = {}, vertex, fragment, ...rest }) {
   return new THREE.ShaderMaterial({

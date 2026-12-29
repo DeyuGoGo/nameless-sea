@@ -9,7 +9,7 @@ void main(){ vec3 p=position; vL=p.xz; p.xz+=uOff; float e=.28; vec2 g=vec2(seaH
   float sl=length(g); if(sl>.8){ vec2 o=g/sl; float h=seaH(p.xz), hi=seaH(p.xz-o*.46), lo=seaH(p.xz+o*.46), s=h*2.>hi+lo?-1.:1., goal=s<0.?hi:lo, band=(hi-lo)*.10, a=0., d=.36; for(int i=0;i<3;i++){ float m=(a+d)*.5; if(abs(seaH(p.xz+o*s*m)-goal)<band) d=m; else a=m; } p.xz+=o*s*d*smoothstep(.8,1.6,sl); }
   vQ=p.xz; p.y=seaH(p.xz)-uDrop; vN=normalize(vec3(g.x,1.,g.y)); float st=smoothstep(.7,1.8,length(g)); vec2 w=p.xz*.85+p.y*.55; p.xz+=st*(vec2(vnoise(w),vnoise(w+17.))-.5)*.8; // 岩壁左右凹凸，不會像切出來的
   vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-const FRAG = /* glsl */`uniform sampler2D tG,tW; uniform float uTile,uEm,uDes,uDeep,uDrape; uniform vec3 uWarm,uCool,uStone,uCrackC; uniform vec2 uHole; uniform vec4 uScar; in vec3 vP,vN; in vec2 vL,vQ;
+const FRAG = /* glsl */`uniform sampler2D tG,tW; uniform float uDrop,uTile,uEm,uDes,uDeep,uDrape; uniform vec3 uWarm,uCool,uStone,uCrackC; uniform vec2 uHole; uniform vec4 uScar; in vec3 vP,vN; in vec2 vL,vQ;
 // 重擊裂痕：以落點為中心的放射狀碎塊，回傳到裂縫的距離，id 是這一塊的亂數
 float scarE(vec2 q, float r, out float id){ const float N=12.; vec2 u=vec2(atan(q.y,q.x)/6.28318*N,log(max(r,.25))*1.25),n=floor(u),f=fract(u),mr=vec2(0.),mg=vec2(0.); float m=9.,e=9.;
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j),c=n+g; c.x=mod(c.x,N); vec2 d=g+cellAt(c+31.)-f; float l=dot(d,d); if(l<m){ m=l; mr=d; mg=g; } }
@@ -44,9 +44,9 @@ void main(){
   vec3 N=normalize(mix(normalize(M+vec3(l-lx,0.,l-lz)*2.2),M,steep)); a=mix(a,wc,steep); rimK=.18; spotK=mix(4.2,1.6,steep);
   float lip=smoothstep(.05,.32,T.a)*(1.-steep*.6), foot=smoothstep(.12,1.5,T.r-T.b)*(1.-steep*.5); a*=1.+lip*.38;
   vec3 V=normalize(cameraPosition-vP); vec3 c=shade(a,N,V,vP,.12,0.); c*=mix(1.,.46,foot); c*=mix(1.,.62,smoothstep(.4,3.,dn)*steep); // 崖腳與溝壁上方的暗處
-  c+=(lava*hot*(1.-steep)+w*whot*steep)*uEm*(1.+.4*sin(uTime*1.7+p.x*.6+p.y*.4)); vec3 o=fogged(c,vP)*uDim;
+  c+=(lava*hot*(1.-steep)+w*vec3(.62,.24,.16)*whot*steep)*uEm*(1.+.4*sin(uTime*1.7+p.x*.6+p.y*.4)); vec3 o=fogged(c,vP)*uDim;
   // 第三關溝底的岩漿河
-  if(uDeep>1.5){ vec2 q=p*.42+vec2(uTime*.11,uTime*.05); float n=vnoise(q+vnoise(q*2.1-uTime*.12)*1.3)*.62+vnoise(q*3.1+uTime*.2)*.38, r=smoothstep(7.2,9.2,dn)*(1.-steep); o+=uMagma*r*(pow(n,2.)*1.6+smoothstep(.56,.74,n)*2.6)+a*uMagma*.55*exp(-abs(dn-8.5)*.30)*smoothstep(1.2,4.,dn); }
+  if(uDeep>1.5){ vec2 q=p*.42+vec2(uTime*.11,uTime*.05); float n=vnoise(q+vnoise(q*2.1-uTime*.12)*1.3)*.62+vnoise(q*3.1+uTime*.2)*.38, r=smoothstep(7.2,9.2,dn)*(1.-steep)*mix(1.,.4,smoothstep(0.,8.,uDrop)); o+=uMagma*r*(pow(n,2.)*1.6+smoothstep(.56,.74,n)*2.6)+a*uMagma*.55*exp(-abs(dn-8.5)*.30)*smoothstep(1.2,4.,dn); }
   if(uScar.w>0.){ vec2 q=p-uScar.xy; float r=length(q); if(r<uScar.z){ float id, e=scarE(q,r,id), k=1.-r/uScar.z, on=min(1.,uScar.w*1.6), w=.15*k*k*(.45+1.1*hash21(floor(q*1.3)))+.012*k, L=uScar.z*(.35+.65*id), ck=smoothstep(w,w*.35,e)*smoothstep(L,L*.8,r), lip=smoothstep(w+.09,w,e)*(1.-ck)*smoothstep(L,L*.8,r); o*=1.+on*(id-.5)*1.1*smoothstep(4.6,1.2,r); o*=1.-on*(.93*ck+.30*smoothstep(2.0,.4,r)); o+=o*lip*on*.9+uCrackC*ck*smoothstep(w*.5,0.,e)*pow(uScar.w,4.)*.5; } } // 重擊的裂痕：碎成一塊塊、每塊歪一點
   // 要塌之前沿著裂縫發光；塌的時候塊與塊之間被拉長的面只留上緣一截當斷面，其餘挖空
   if(uFall.z>0.){ vec2 cr=crack(p); float wd=mix(2.6,.6,smoothstep(0.,13.,cr.y)), g=(smoothstep(.055*wd,.012*wd,cr.x)+.22*exp(-cr.x*11.))*smoothstep(uFall.z*26.,uFall.z*26.-5.,cr.y), q=0.;

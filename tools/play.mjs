@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './browser.mjs';
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.m4a': 'audio/mp4' };
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.m4a': 'audio/mp4' };
 export async function open({ w = 1440, h = 900, q = 'debug&manual&pr=1', wait = true, dpr = 1 } = {}) {
   const srv = http.createServer(async (q0, r) => { try { const p = decodeURIComponent(q0.url.split('?')[0]), f = join(ROOT, p === '/' ? 'index.html' : p), b = await readFile(f); r.writeHead(200, { 'content-type': T[extname(f)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } }); await new Promise(o => srv.listen(0, '127.0.0.1', o));
   const b = await launch(), page = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, ...(Math.min(w, h) < 500 ? { hasTouch: true, isMobile: true } : {}) }), errs = []; page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 1500)); }); page.on('pageerror', e => errs.push('PAGEERR ' + (e.stack || e).slice(0, 1200)));

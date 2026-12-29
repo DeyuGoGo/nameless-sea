@@ -1,5 +1,6 @@
 // 後製：柔光暈、移軸模糊、分區調色、衝擊格（兩色剪影）、水波折射
 import * as THREE from '../../vendor/three.module.min.js';
+import { G } from './glsl.js';
 const VS = 'out vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const quadMat = (fs, uniforms, vs = VS) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o;\n' + fs, uniforms, depthTest: false, depthWrite: false });
 /** 用最小的縮圖算整張畫面有多亮，特效炸太多時自動把曝光壓下來 */
@@ -30,12 +31,13 @@ export class Post {
       void main(){ vec3 c=S(vec2(0))*4.+(S(vec2(1,0))+S(vec2(-1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(1,1))+S(vec2(-1,1))+S(vec2(1,-1))+S(vec2(-1,-1)); o=vec4(mix(texture(u,vUv).rgb,c/16.,k),1.); }`,
       { t: { value: null }, u: { value: null }, px: { value: new THREE.Vector2() }, k: { value: .6 } });
     this.u = {
+      uFace: G.uFace,
       tS: { value: null }, uKeyAv: { value: .13 }, uEdgeC: { value: new THREE.Color(1, .90, .74) }, uEdgeA: { value: .8 }, uGhost: { value: new THREE.Color(1.25, .34, .72) }, tC: { value: null }, tB: { value: null }, tH: { value: null }, tD: { value: null }, uPx: { value: new THREE.Vector2() }, uT: { value: 0 }, uAsp: { value: 1 }, uNF: { value: new THREE.Vector4() },
       uExp: { value: 1 }, uBloom: { value: .16 }, uGlow: { value: .22 }, uSat: { value: 1 }, uCon: { value: 1 }, uLo: { value: new THREE.Color(.0, .02, .05) }, uHi: { value: new THREE.Color(1, .97, .9) }, uVig: { value: new THREE.Color(.01, .03, .06) }, uVigA: { value: .8 },
       uImpact: { value: 0 }, uImpA: { value: new THREE.Color(.03, .0, .04) }, uImpB: { value: new THREE.Color(1, .93, .84) }, uCa: { value: 0 }, uHurt: { value: 0 }, uUlt: { value: 0 }, uFade: { value: 0 }, uDof: { value: 1 }, uFocus: { value: 35 },
       uShock: { value: Array.from({ length: SHOCKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     };
-    this.final = quadMat(`flat in float vAv; uniform float uKeyAv,uEdgeA; uniform vec3 uEdgeC,uGhost; uniform sampler2D tC,tB,tH,tD; uniform vec2 uPx; uniform float uT,uAsp,uExp,uBloom,uGlow,uSat,uCon,uVigA,uImpact,uCa,uHurt,uUlt,uFade,uDof,uFocus; uniform vec3 uLo,uHi,uVig,uImpA,uImpB; uniform vec4 uNF; uniform vec4 uShock[${SHOCKS}];
+    this.final = quadMat(`uniform vec4 uFace; flat in float vAv; uniform float uKeyAv,uEdgeA; uniform vec3 uEdgeC,uGhost; uniform sampler2D tC,tB,tH,tD; uniform vec2 uPx; uniform float uT,uAsp,uExp,uBloom,uGlow,uSat,uCon,uVigA,uImpact,uCa,uHurt,uUlt,uFade,uDof,uFocus; uniform vec3 uLo,uHi,uVig,uImpA,uImpB; uniform vec4 uNF; uniform vec4 uShock[${SHOCKS}];
       float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float vd(vec2 u){ float z=texture(tD,u).r*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
       vec3 tone(vec3 x){ x*=.62; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
@@ -54,7 +56,7 @@ export class Post {
         // 柔光暈：把模糊版以濾色疊回去，亮部會暈開、暗部保住墨色
         vec3 g=1.-(1.-min(s,vec3(1.)))*(1.-min(bl,vec3(1.))); s=mix(s,max(s,g),uGlow);
         s+=bl*uBloom*(1.-hm*.6); s*=uExp*mix(key,1.,hm*.7);
-        { vec2 q=uPx*1.6; float g=0.,up=0.; for(int i=0;i<8;i++){ float n=float(i)*.785+.39,k=min(1.,texture(tC,u+vec2(cos(n),sin(n))*q).a); g+=k; up-=sin(n)*k; } g=clamp(g*.34,0.,1.)-hm; s=mix(s,mix(vec3(.02,.01,.05),uEdgeC*1.15,smoothstep(-.6,1.2,up)),clamp(g,0.,1.)*uEdgeA); } // 主角外圈：上緣一道光、下緣一道深色
+        if(length(gl_FragCoord.xy-uFace.xy)<uFace.z*7.){ vec2 q=uPx*1.6; float g=0.,up=0.; for(int i=0;i<8;i++){ float n=float(i)*.785+.39,k=min(1.,texture(tC,u+vec2(cos(n),sin(n))*q).a); g+=k; up-=sin(n)*k; } g=clamp(g*.34,0.,1.)-hm; s=mix(s,mix(vec3(.02,.01,.05),uEdgeC*1.15,smoothstep(-.6,1.2,up)),clamp(g,0.,1.)*uEdgeA); } // 主角外圈：上緣一道光、下緣一道深色
         s=mix(s,uGhost*(.55+.9*dot(s,vec3(.3,.55,.15))),hid*.46); // 被擋住的部分：蓋一層淡粉色，連同外圈一起看得出她在哪
         float l0=dot(s,vec3(.3,.55,.15));
         vec3 t=tone(s); float l=dot(t,vec3(.3,.59,.11));
@@ -62,7 +64,7 @@ export class Post {
         t=t*mix(vec3(1.),uHi,smoothstep(.25,.95,l))+uLo*(1.-smoothstep(0.,.5,l));
         float v=smoothstep(.18,.98,length(c*vec2(1.12,1.18))*1.28); t=mix(t,uVig,v*uVigA*(1.-hot*.75));
         t=mix(t,vec3(.55,.02,.05)*(.4+l),uHurt*smoothstep(.28,.90,length(c)*1.3));
-        if(uImpact>0.){ float k=smoothstep(.20,.24,l0+(texture(tH,u).r-.3)*.1); vec3 im=mix(uImpA,uImpB,k); im=mix(im,vec3(.92,.10,.24),smoothstep(.10,.13,s.r-max(s.g,s.b))*.95); t=mix(t,im,uImpact); }
+        if(uImpact>0.){ vec3 av=s; for(int i=0;i<12;i++){ float n=float(i)*2.4,r=1.5+float(i)*.75; av+=min(texture(tC,u+vec2(cos(n),sin(n))*uPx*r).rgb,vec3(1.5))*uExp; } av/=13.; float lb=dot(av,vec3(.3,.55,.15)), k=smoothstep(.20,.24,l0+(texture(tH,u).r-.3)*.1)*mix(smoothstep(.17,.21,lb),1.,hm); vec3 im=mix(uImpA,uImpB,k); im=mix(im,vec3(.92,.10,.24),smoothstep(.10,.13,min(s.r-max(s.g,s.b),mix(av.r-max(av.g,av.b)+.04,9.,hm)))*.95); t=mix(t,im,uImpact); }
         t=mix(t,vec3(0.),uFade);
         t=pow(max(t,0.),vec3(1./2.2)); t+=(h(vUv*vec2(911.,733.)+fract(uT)*7.)-.5)*.018;
         o=vec4(t,1.); }`, this.u, VS_AV);

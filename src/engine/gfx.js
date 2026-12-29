@@ -3,8 +3,8 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { G } from './glsl.js';
 import { clamp, damp } from '../util.js';
 import { liftAt } from '../world/terrain.js';
-export const PITCH = 40 * Math.PI / 180; // 壓低才看得出高低與遠近
-const FOV = 34, DIST = 28;
+export const PITCH = 30 * Math.PI / 180; // 壓低才看得到遠方，也看得出高低
+const FOV = 37, DIST = 28;
 const RAY = new THREE.Vector3();
 export class Gfx {
   constructor(canvas) {
@@ -16,7 +16,7 @@ export class Gfx {
     const d = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
     this.shadow = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: d, depthBuffer: true }); G.uShadow.value = d;
     this.focus = new THREE.Vector3(); this.look = new THREE.Vector3(); this.dist = DIST; this.base = 0; this.zoom = 1; this.zoomGoal = 1; this.zoomV = 3.5; this.bx = this.bz = 0; this.reach = {};
-    this.trauma = 0; this.kick = new THREE.Vector2(); this.pr = 1; this.maxPr = 2; this.w = this.h = 0; this.shakeOn = 1; this.roll = 0;
+    this.trauma = 0; this.kick = new THREE.Vector2(); this.pr = 1; this.maxPr = 2; this.w = this.h = 0; this.shakeOn = 1; this.tire = 0; this.roll = 0; this.sag = 0; // sag：急墜時畫面跟著上下晃
   }
   size(w, h, pr) {
     if (w === this.w && h === this.h && pr === this.pr) return false;
@@ -26,28 +26,33 @@ export class Gfx {
     this.dist = a > 1.25 ? DIST : clamp(DIST * Math.pow(1.25 / a, .62), DIST, DIST * 1.74); this.bossZoom = a > .8 ? 1.22 : 1.32;
     return true;
   }
+  /** 大事件的震動：大招、頭目、換關、受傷 */
   shake(v) { this.trauma = Math.min(1, this.trauma + v * this.shakeOn); }
-  punch(x, z, v) { this.kick.x += x * v * this.shakeOn; this.kick.y += z * v * this.shakeOn; }
+  /** 自己武器的震動：不相加，而且連著打會越來越輕。武器一多每秒觸發好幾次，相加的話整個後半場畫面都在晃 */
+  jolt(v, x = 0, z = 0, push = 0) {
+    const k = this.shakeOn * Math.exp(-this.tire * 1.5); this.tire = Math.min(2, this.tire + v * 1.6); this.trauma = Math.max(this.trauma, Math.min(.42, v) * k);
+    this.kick.x += x * push * k; this.kick.y += z * push * k; this.kick.clampLength(0, .16);
+  }
   /** 看得到的地面：往遠、往近、遠端與近端的半寬。佈景照這塊鋪，邊緣才不會憑空冒出東西 */
   span(dt) {
-    const d = this.dist * Math.ceil(Math.max(this.zoom, this.zoomGoal) * 5 - .05) / 5, a = this.cam.aspect; this.far = damp(this.far || d, d, 2.4, dt); G.uFar.value.set(this.focus.z, this.far * .75 + 3.2, this.far * .75 + 6);
+    const d = this.dist * Math.ceil(Math.max(this.zoom, this.zoomGoal) * 5 - .05) / 5, a = this.cam.aspect; this.far = damp(this.far || d, d, 2.4, dt); G.uFar.value.set(this.focus.z, this.far * 1.27 + 3.2, this.far * 1.27 + 6);
     if (this.reach.a === a && (this.reach.d === d || d < this.far - .3)) return; // 鏡頭拉近時，等最遠的淡掉才收
-    this.reach = { d, a, up: d * .75 + 4, down: d * .35 + 1, far: d * .5 * a + 2.5, near: d * .25 * a + 1 }; // 係數由 PITCH、FOV 算出來，改鏡頭角度要重算
+    this.reach = { d, a, up: d * 1.27 + 4, down: d * .35 + 1, far: d * .66 * a + 2.5, near: d * .25 * a + 1 }; // 係數由 PITCH、FOV 算出來，改鏡頭角度要重算
   }
   follow(x, z, vx, vz, dt, t) {
     const k = dt ? 1 : 0;
-    this.focus.x = damp(this.focus.x, x + vx * .22 + this.bx, 7, dt); this.focus.z = damp(this.focus.z, z + vz * .22 - 1.2 + this.bz, 7, dt); this.base = damp(this.base, liftAt(this.focus.x, this.focus.z), 3.2, dt);
-    this.zoom = damp(this.zoom, this.zoomGoal, this.zoomV, dt); this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    this.focus.x = damp(this.focus.x, x + vx * .05 + this.bx, 15, dt); this.focus.z = damp(this.focus.z, z + vz * .05 - 1.2 + this.bz, 15, dt); this.base = damp(this.base, liftAt(this.focus.x, this.focus.z), 3.2, dt);
+    this.zoom = damp(this.zoom, this.zoomGoal, this.zoomV, dt); this.trauma = Math.max(0, this.trauma - dt * 1.9); this.tire = Math.max(0, this.tire - dt * .55);
     this.kick.multiplyScalar(Math.exp(-dt * 11) || k);
     const s = this.trauma * this.trauma, d = this.dist * this.zoom, p = PITCH; this.span(dt);
-    const ox = (Math.sin(t * 61) + Math.sin(t * 37 + 2)) * .34 * s + this.kick.x, oy = (Math.sin(t * 53 + 1) + Math.sin(t * 43)) * .34 * s + this.kick.y;
-    const y = this.base + .6; this.look.set(this.focus.x + ox, y, this.focus.z + oy);
+    const ox = (Math.sin(t * 61) + Math.sin(t * 37 + 2)) * .24 * s + this.kick.x, oy = (Math.sin(t * 53 + 1) + Math.sin(t * 43)) * .24 * s + this.kick.y;
+    const y = this.base + .6 + this.sag; this.look.set(this.focus.x + ox, y, this.focus.z + oy);
     this.cam.position.set(this.look.x, y + Math.sin(p) * d, this.look.z + Math.cos(p) * d);
     this.cam.up.set(Math.sin(this.roll + Math.sin(t * 47) * .012 * s), 1, 0); this.cam.lookAt(this.look); this.cam.near = Math.max(1, d - 26); this.cam.far = d + 60; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   snap(x, z) { this.focus.set(x, 0, z); this.base = liftAt(x, z); }
   /** 頭目戰：畫面往頭目那邊偏一點，兩個都看得到 */
-  bias(dx, dz, dt) { this.bx = damp(this.bx, clamp(dx * .32, -5, 5), 2.4, dt); this.bz = damp(this.bz, clamp(dz * (dz > 0 ? .5 : .34), -4, 6), 2.4, dt); }
+  bias(dx, dz, dt, tall) { this.bx = damp(this.bx, clamp(dx * .32, -5, 5), 2.4, dt); this.bz = damp(this.bz, tall ? dz * .49 : clamp(dz * (dz > 0 ? .5 : .34), -4, 6), 2.4, dt); }
   /** 倒下時：主角讓到畫面右邊（直拿時讓到上面），另一邊放結算 */
   aside(dt) { const h = this.dist * this.zoom * Math.tan(this.cam.fov * Math.PI / 360), tall = this.w < this.h; this.bx = damp(this.bx, tall ? 0 : -h * this.cam.aspect * .46, 3, dt); this.bz = damp(this.bz, tall ? h * .62 / Math.sin(PITCH) : 0, 3, dt); }
   /** 畫面座標 -1～1 對到游動面上的哪一點 */
@@ -58,6 +63,7 @@ export class Gfx {
   cast(src, mat) { const m = new THREE.Mesh(src.geometry, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.src = src; this.casters.add(m); return m; }
   uncast(m) { this.casters.remove(m); }
   renderShadow() {
+    if (this.floating && !(this.odd = !this.odd)) return; // 懸在水裡時沒有地板接影子，兩格算一次就好
     const s = this.sun, d = G.uSunDir.value, half = 23 * Math.max(1, this.dist * this.zoom / 31), tx = half * 2 / 2048;
     s.left = -half; s.right = half; s.top = half; s.bottom = -half;
     s.position.set(0, 0, 0).addScaledVector(d, 40); s.up.set(0, 0, -1); s.lookAt(0, 0, 0); s.updateMatrixWorld();

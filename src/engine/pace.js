@@ -1,6 +1,6 @@
 // 跟不上就降畫質，穩定了再慢慢升回來。
 // 降了四級還是一樣慢，代表不是畫面太重，是系統自己限速（例如 iPhone 省電模式固定每秒 30 格），這時調回原本的畫質。
-const LIMIT = .024, STEPS = 4;
+const LIMIT = .0195, STEPS = 4;
 export class Pace {
   /** q.lower() 降一級、q.raise() 升一級、q.reset() 回到最高 */
   constructor(q) { this.q = q; this.limit = LIMIT; this.avg = .016; this.slow = this.fast = this.steps = this.mark = 0; }

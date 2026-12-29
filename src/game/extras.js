@@ -4,7 +4,7 @@ import { KEEP, litMaterial } from '../engine/glsl.js';
 import { Creatures } from '../engine/creatures.js';
 import { seaH } from '../util.js';
 export class Chests {
-  constructor(gfx, model) { this.c = new Creatures(gfx, model, { max: 8, swim: 'fish', amp: 0, gloss: 1, hull: .05 }); }
+  constructor(gfx, model) { this.c = new Creatures(gfx, model, { max: 8, swim: 'fish', amp: 0, gloss: 1, hull: .05, edge: 0xffb030 }); }
   show(L, t) { this.c.begin(); for (const i of L) { const k = Math.min(1, i.t * 2.2), b = Math.abs(Math.sin(i.t * 5)) * Math.max(0, 1 - i.t) * 2; this.c.put(i.x, seaH(i.x, i.z) + 1.05 + b, i.z, 2.7 * k, Math.sin(t * 1.4) * .16, 0, 0, 0, i.t < .15 ? 1 : 0, 0, Math.sin(t * 5) * .025, .8); } this.c.end(); }
 }
 /** 透明的長鐘形身體，八排梳板在上面跑彩虹 */

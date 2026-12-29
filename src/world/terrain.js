@@ -50,6 +50,12 @@ export function build(S) {
 const made = []; let cur = null;
 /** 換成某一關的地形，並把它的出生平地搬到 (ox, oz) */
 export function useTerrain(act, ox = 0, oz = 0) { cur = made[act] ||= build(SHAPES[act]); TU.uTerr.value = cur.tex; TU.uTerrO.value.set(ox, oz); }
+/** 懸在水裡的時候：大家都在同一個高度，海床在很深的地方看不到 */
+const flat = v => new Float32Array(N * N).fill(v), FAR = -60; let water = null;
+export function openWater() {
+  if (!water) { const H = THREE.DataUtils.toHalfFloat, tex = new THREE.DataTexture(new Uint16Array([H(0), H(FAR), H(0), H(0)]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; water = { lift: flat(0), ground: flat(FAR), base: flat(0), tex }; }
+  cur = water; TU.uTerr.value = water.tex;
+}
 function at(m, x, z) { const o = TU.uTerrO.value, u = (x - o.x) / CELL - .5, v = (z - o.y) / CELL - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = (p, q) => m[wrap(j + q) * N + wrap(i + p)]; return lerp(lerp(p(0, 0), p(1, 0), a), lerp(p(0, 1), p(1, 1), a), b); }
 /** 游動高度：角色、敵人、特效都加上它 */
 export const liftAt = (x, z) => at(cur.lift, x, z);

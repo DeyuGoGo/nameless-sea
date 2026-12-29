@@ -1,46 +1,63 @@
-// 八把武器與進化。每把武器一個函式，每格呼叫；w.t 是冷卻
-import { rnd, TAU, clamp, angDiff, easeOut } from '../util.js';
+// 霓裳的八把武器與進化。每把武器一個函式，每格呼叫；w.t 是冷卻。大小姐的在 weapons-lady.js
+import { rnd, TAU, angDiff } from '../util.js';
 import { C } from '../engine/particles.js';
-import { WEAPONS } from './data.js';
-export const WDEF = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
+import { ALL_ARMS } from './data.js';
+import { LADY } from './weapons-lady.js';
+import { LOOK } from './strikes.js';
+export const WDEF = Object.fromEntries(ALL_ARMS.map(w => [w.id, w]));
 /** 依等級與被動算出目前數值 */
 export function stat(w, P) { const s = { dmg: 1, cd: 1, area: 1, n: w.def.n, chain: w.def.chain || 0, dur: 1, kb: 0 }; for (let i = 0; i < w.lv; i++) for (const k in w.def.up[i]) { if (k === 'cd') s.cd -= w.def.up[i][k]; else s[k] += w.def.up[i][k]; } s.dmg *= w.def.dmg * P.dmg; s.cd *= w.def.cd * P.cd; s.area *= P.area; return s; }
-const LEN = (a, b) => Math.hypot(a, b);
+const at = (h, e) => Math.atan2(e.z - h.z, e.x - h.x);
 export const FIRE = {
+  ...LADY,
   whip(w, g, dt, s) {
-    const h = g.hero; if (w.evo) { if ((w.t -= dt) > 0) return; w.t = .62 * g.P.cd; const R = 5.4 * s.area, a = w.spin = (w.spin || 0) + 2.1; g.fx.whip(a, a + TAU * 1.08, R, [.30, .85, 2.0], { life: .55, m: 11, w: 1.25 }); g.fx.whip(a + 2, a + 2 + TAU, R * .72, [1.5, .5, 1.6], { life: .5, m: 6 }); g.sfx.play('whip', .8, .85); h.strike(a, .5); let heal = 0; g.near(h.x, h.z, R, e => { g.hit(e, s.dmg * 1.5, e.x - h.x, e.z - h.z, 7); heal += .35; }); g.heal(Math.min(5, heal), true); return; }
-    if (w.q > 0 && (w.qt -= dt) <= 0) { const i = w.shot++; w.q--; w.qt = .13; const a = w.a + [0, Math.PI, Math.PI / 2, -Math.PI / 2][i % 4], R = 3.9 * s.area, d = i % 2 ? -1 : 1; g.fx.whip(a - 1.35 * d, a + 1.25 * d, R, w.def.c); g.fx.p.add({ cell: C.slash, x: h.x + Math.cos(a) * R * .55, y: 1, z: h.z + Math.sin(a) * R * .55, s: R * 1.5, sy: d, grow: .2, life: .2, flat: 1, rot: -a, c: [.85, 1.7, 2.1], a: .6 }); g.sfx.play('whip', .7, 1 + i * .06); h.strike(a); let n = 0; g.near(h.x, h.z, R, e => { if (Math.abs(angDiff(Math.atan2(e.z - h.z, e.x - h.x), a)) < 1.3) { g.hit(e, s.dmg, e.x - h.x, e.z - h.z, 6); n++; } }); if (n > 4) g.gfx.punch(Math.cos(a), Math.sin(a), .10); }
-    if ((w.t -= dt) > 0) return; const e = g.closest(h.x, h.z, 9); w.a = e ? Math.atan2(e.z - h.z, e.x - h.x) : (w.a || 0); w.t = s.cd; w.q = s.n; w.shot = 0; w.qt = 0;
+    const h = g.hero;
+    if (w.evo) {
+      if ((w.t -= dt) > 0) return; w.t = .56 * g.P.cd; const R = 5.8 * s.area, a = w.spin = (w.spin || 0) + 2.1; LOOK.whipRing(g, a, R); g.sfx.play('whip', .8, .85); h.strike(a, .5);
+      let heal = 0; g.near(h.x, h.z, R, e => { g.hit(e, s.dmg * 1.5, e.x - h.x, e.z - h.z, 8); heal += .35; }); if (heal > 2) g.gfx.jolt(.14); g.heal(Math.min(5, heal), true); return;
+    }
+    if (w.q > 0 && (w.qt -= dt) <= 0) {
+      const i = w.shot++, a = w.a + [0, Math.PI, Math.PI / 2, -Math.PI / 2][i % 4], R = 5.5 * s.area, d = i % 2 ? -1 : 1; w.q--; w.qt = .10; LOOK.whip(g, a, d, R); g.sfx.play('whip', .7, 1 + i * .06); h.strike(a);
+      let n = 0; g.near(h.x, h.z, R, e => { if (Math.abs(angDiff(at(h, e), a)) < 1.35) { g.hit(e, s.dmg, e.x - h.x, e.z - h.z, 8); n++; } }); if (n > 2) { g.gfx.jolt(.12, Math.cos(a), Math.sin(a), .10); }
+    }
+    if ((w.t -= dt) > 0) return; const e = g.closest(h.x, h.z, 10); w.a = e ? at(h, e) : (w.a || 0); w.t = s.cd; w.q = s.n; w.shot = 0; w.qt = 0;
   },
   pistol(w, g, dt, s) {
-    if ((w.t -= dt) > 0) return; const h = g.hero; w.t = w.evo ? 1.8 * g.P.cd : s.cd;
-    if (w.evo) { const e = g.dense(9); if (!e) { w.t = .2; return; } const a = Math.atan2(e.z - h.z, e.x - h.x); h.strike(a, .8); g.sfx.play('snap', .8); g.shot({ kind: 'sun', x: h.x, z: h.z, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, life: 1.15, dmg: s.dmg * 8, r: 1, R: 4.6 * s.area }); return; }
-    const L = g.closestN(h.x, h.z, 13, s.n); if (!L.length) { w.t = .15; return; } g.sfx.play('snap', .8); h.strike(Math.atan2(L[0].z - h.z, L[0].x - h.x), .55); for (let i = 0; i < s.n; i++) { const e = L[i % Math.max(1, L.length)], a = (e ? Math.atan2(e.z - h.z, e.x - h.x) : rnd(TAU)) + (i >= L.length ? rnd(-.4, .4) : 0); g.shot({ kind: 'bubble', x: h.x + Math.cos(a) * .7, z: h.z + Math.sin(a) * .7, vx: Math.cos(a) * 19, vz: Math.sin(a) * 19, life: .85, dmg: s.dmg, r: .4, R: 1.75 * s.area }); g.fx.p.add({ cell: C.star, x: h.x + Math.cos(a) * .9, y: 1.2, z: h.z + Math.sin(a) * .9, s: .9, life: .09, c: [1.6, 2.2, 2.4], rot: rnd(6) }); }
+    if ((w.t -= dt) > 0) return; const h = g.hero; w.t = w.evo ? 1.5 * g.P.cd : s.cd;
+    if (w.evo) { const e = g.dense(10); if (!e) { w.t = .2; return; } const a = at(h, e), o = { kind: 'sun', x: h.x + Math.cos(a) * 2.4, z: h.z + Math.sin(a) * 2.4, vx: Math.cos(a) * 11, vz: Math.sin(a) * 11, life: .72, dmg: s.dmg * 8, r: 1, R: 5 * s.area }; h.strike(a, .8); g.sfx.play('snap', .8); LOOK.sunBorn(g, g.shot(o)); return; }
+    const L = g.closestN(h.x, h.z, 14, s.n); if (!L.length) { w.t = .1; return; } g.sfx.play('snap', .8); h.strike(at(h, L[0]), .55); LOOK.snap(g, at(h, L[0]));
+    for (let i = 0; i < s.n; i++) { const e = L[i % L.length], a = at(h, e) + (i >= L.length ? rnd(-.4, .4) : 0); g.shot({ kind: 'bubble', x: h.x + Math.cos(a) * .7, z: h.z + Math.sin(a) * .7, vx: Math.cos(a) * 27, vz: Math.sin(a) * 27, life: .65, dmg: s.dmg, r: .45, R: 1.95 * s.area }); }
   },
   mantis(w, g, dt, s) {
-    const h = g.hero; if (w.q > 0 && (w.qt -= dt) <= 0) { w.q--; w.qt = .17; const a = w.a + (w.q % 2 ? .22 : -.22) * (w.evo ? 1 : .5), R = (w.evo ? 2.9 : 2.1) * s.area, x = h.x + Math.cos(a) * (R * .72 + .6), z = h.z + Math.sin(a) * (R * .72 + .6); let n = 0; g.near(x, z, R, e => { g.hit(e, s.dmg * (w.evo ? 1.7 : 1), Math.cos(a), Math.sin(a), 17); n++; }); const c = w.evo ? [2.1, .9, .3] : [1.7, .55, .2];
-      g.fx.boom(x, 1.1, z, R * .72, c, { hot: [2.8, 2.2, 1.6] }); for (let i = 0; i < 5; i++) { const b = a + rnd(-.5, .5), v = rnd(12, 22); g.fx.p.add({ cell: C.streak, x: h.x + Math.cos(b) * .8, y: 1.1, z: h.z + Math.sin(b) * .8, vx: Math.cos(b) * v, vz: Math.sin(b) * v, s: .30, align: .22, drag: 6, life: .24, c: [2.4, 1.2, .6] }); } if (n) { g.stop(w.evo ? .05 : .035); g.gfx.shake(.26); g.gfx.punch(Math.cos(a), Math.sin(a), .28); } g.sfx.play('punch', .9, w.q ? 1 : .88); h.strike(a, 1.15);
-      if (w.evo) { const X = [], n2 = 7; for (let i = 0; i <= n2; i++) { const d = R + i * 1.3; X.push(h.x + Math.cos(a) * d + rnd(-.5, .5), .4, h.z + Math.sin(a) * d + rnd(-.5, .5)); if (i) g.near(X[i * 3], X[i * 3 + 2], .9, e => g.hit(e, s.dmg * .6, Math.cos(a), Math.sin(a), 5)); } g.fx.bolt([X[0], .5, X[2]], [X[n2 * 3], .5, X[n2 * 3 + 2]], [2.2, .8, .3], .22, .3, .9); } }
-    if ((w.t -= dt) > 0) return; const p = g.dense(5.2); if (!p) { w.t = .15; return; } w.a = Math.atan2(p.z - h.z, p.x - h.x); w.t = w.evo ? s.cd * .62 : s.cd; w.q = s.n + (w.evo ? 1 : 0); w.qt = 0;
+    const h = g.hero; if (w.q > 0 && (w.qt -= dt) <= 0) {
+      const first = !w.hit; w.hit = 1; w.q--; w.qt = .13; const a = w.a + (w.q % 2 ? .22 : -.22) * (w.evo ? 1 : .5), R = (w.evo ? 3.1 : 2.4) * s.area, x = h.x + Math.cos(a) * (R * .72 + .6), z = h.z + Math.sin(a) * (R * .72 + .6);
+      let n = 0; g.near(x, z, R, e => { g.hit(e, s.dmg * (w.evo ? 1.7 : 1), Math.cos(a), Math.sin(a), 22); n++; }); LOOK.punch(g, x, z, a, R, w.evo); if (n) { if (first) g.stop(.04); g.gfx.jolt(first ? .36 : .2, Math.cos(a), Math.sin(a), first ? .16 : .06); } g.sfx.play('punch', .9, w.q ? 1 : .88); h.strike(a, 1.15);
+      if (w.evo) for (let i = 1; i <= 7; i++) g.later(i * .028, () => { const d = R * 1.1 + i * 1.45, X = h.x + Math.cos(a) * d + rnd(-.3, .3), Z = h.z + Math.sin(a) * d + rnd(-.3, .3), src = g.src; LOOK.rift(g, X, Z, a, i, 1.25); g.src = 'mantis'; g.near(X, Z, 1.25, e => g.hit(e, s.dmg * .6, Math.cos(a), Math.sin(a), 8)); g.src = src; });
+    }
+    if ((w.t -= dt) > 0) return; const p = g.dense(5.8); if (!p) { w.t = .1; return; } w.a = at(h, p); w.t = w.evo ? s.cd * .62 : s.cd; w.q = s.n + (w.evo ? 1 : 0); w.qt = 0; w.hit = 0; // 一輪連打只有第一拳停頓、推鏡頭
   },
   cone(w, g, dt, s) {
-    if ((w.t -= dt) > 0) return; const h = g.hero, e = g.closest(h.x, h.z, 14); if (!e) { w.t = .1; return; } w.t = s.cd; const n = s.n + (w.evo ? 3 : 0), a0 = Math.atan2(e.z - h.z, e.x - h.x), st = w.evo ? .15 : .20; g.sfx.play('harpoon', .7); h.strike(a0, .7);
-    for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * st, v = w.evo ? 25 : 23; g.shot({ kind: 'spear', x: h.x, z: h.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: w.evo ? 1.3 : .75, dmg: s.dmg * (w.evo ? 1.5 : 1), r: .42 * s.area, pierce: 99, back: w.evo ? .55 : 0, c: w.evo ? [2.2, 1.5, .5] : [1.7, 1.3, .8] }); }
+    if ((w.t -= dt) > 0) return; const h = g.hero, e = g.closest(h.x, h.z, 14); if (!e) { w.t = .1; return; } w.t = s.cd; const n = s.n + (w.evo ? 3 : 0), a0 = at(h, e), st = w.evo ? .15 : .19; g.sfx.play('harpoon', .7); h.strike(a0, .7); LOOK.volley(g, a0, n, w.evo);
+    for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * st, v = w.evo ? 32 : 31; g.shot({ kind: 'spear', x: h.x, z: h.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, life: w.evo ? 1.1 : .6, dmg: s.dmg * (w.evo ? 1.5 : 1), r: .55 * s.area, back: w.evo ? .44 : 0, c: w.evo ? [2.4, 1.4, .3] : [2.0, 1.25, .5] }); }
   },
   comb(w, g, dt, s) {
-    const h = g.hero, n = s.n + (w.evo ? 3 : 0), R = (w.evo ? 3.7 : 2.9) * s.area; w.t -= dt; if (w.t <= 0) { w.on = w.evo ? 1e9 : 3.1 * s.dur; w.t = w.evo ? 1e9 : w.on + s.cd * .42; w.orb = 0; g.sfx.play('chime', .4); } if (!(w.on > 0)) return; w.on -= dt; w.orb += dt; w.a = (w.a || 0) + dt * (w.evo ? 3.0 : 3.3); const k = Math.min(1, w.orb * 3.5) * Math.min(1, w.on * 4);
-    w.pts = []; for (let i = 0; i < n; i++) { const a = w.a + i / n * TAU, x = h.x + Math.cos(a) * R * k, z = h.z + Math.sin(a) * R * k; w.pts.push([x, 1.15 + Math.sin(g.t * 3 + i) * .15, z, k, a]); g.near(x, z, .62 * s.area, e => { if (g.t - (e.tc || -9) > .34) { e.tc = g.t; g.hit(e, s.dmg * (w.evo ? 2.6 : 1.15), e.x - h.x, e.z - h.z, 6); } }); }
-    if (w.evo && (w.p2 = (w.p2 ?? 2) - dt) < 0) { w.p2 = 2.2 * g.P.cd; g.wave(h.x, h.z, 8.5, .55, s.dmg * 4.5, [.9, .7, 1.7], 'rainbow'); g.sfx.play('chime', .8, .8); }
+    const h = g.hero, n = s.n + (w.evo ? 3 : 0), R = (w.evo ? 4.0 : 3.2) * s.area; w.t -= dt; if (w.t <= 0) { w.on = w.evo ? 1e9 : 3.4 * s.dur; w.t = w.evo ? 1e9 : w.on + s.cd * .42; w.orb = 0; g.sfx.play('chime', .4); } if (!(w.on > 0)) return; w.on -= dt; w.orb += dt; w.a = (w.a || 0) + dt * (w.evo ? 4.4 : 4.6); const k = Math.min(1, w.orb * 4.5) * Math.min(1, w.on * 4);
+    w.pts = []; for (let i = 0; i < n; i++) { const a = w.a + i / n * TAU, x = h.x + Math.cos(a) * R * k, z = h.z + Math.sin(a) * R * k; w.pts.push([x, 1.15 + Math.sin(g.t * 3 + i) * .15, z, k, a]); g.near(x, z, .75 * s.area, e => { if (g.t - (e.tc || -9) > .28) { e.tc = g.t; g.hit(e, s.dmg * (w.evo ? 2.6 : 1.15), -Math.sin(a) + Math.cos(a) * .7, Math.cos(a) + Math.sin(a) * .7, 9); } }); }
+    LOOK.combTrail(g, w, R, w.evo); if (w.evo && (w.p2 = (w.p2 ?? 1.4) - dt) < 0) { w.p2 = 1.8 * g.P.cd; g.wave(h.x, h.z, 8.5, .5, s.dmg * 4.5, [.9, .7, 1.7], 'rainbow'); LOOK.prism(g, 8.5); g.gfx.jolt(.18); g.sfx.play('chime', .8, .8); }
   },
   hare(w, g, dt, s) {
-    if ((w.t -= dt) > 0) return; const h = g.hero; if (!g.random(9)) { w.t = .2; return; } w.t = w.evo ? s.cd * 1.2 : s.cd; const n = w.evo ? 1 + (s.n > 2 ? 1 : 0) : s.n; for (let i = 0; i < n; i++) { const e = (i ? null : g.dense(8)) || g.random(9), x = e.x, z = e.z, R = (w.evo ? 3.6 : 2.15) * s.area, L = (w.evo ? 3.6 : 3.2) * s.dur; g.lob(h.x, h.z, x, z, .38, [.5, .12, 1.1], () => { g.zone({ x, z, r: R, life: L, dmg: s.dmg * (w.evo ? .58 : 1), pull: w.evo ? 5.5 : 0, slow: .45 }); g.fx.dec.add(w.evo ? 4 : 0, x, z, R * 1.08, w.evo ? [.20, .20, 1.55] : [.42, .12, 1.3], L); for (let j = 0; j < 9; j++) { const a = rnd(TAU); g.fx.p.add({ cell: C.ink, x, y: .7, z, vx: Math.cos(a) * 4, vz: Math.sin(a) * 4, vy: rnd(1, 3), grav: -4, drag: 3, s: rnd(.7, 1.5), grow: .5, life: rnd(.35, .6), rot: rnd(TAU), c: [.20, .04, .36], a: .85, add: 0 }); } g.sfx.play('splat', .6); }); }
+    if ((w.t -= dt) > 0) return; const h = g.hero; if (!g.random(9)) { w.t = .15; return; } w.t = w.evo ? s.cd * 1.2 : s.cd; const n = w.evo ? 1 + (s.n > 2 ? 1 : 0) : s.n;
+    for (let i = 0; i < n; i++) { const e = (i ? null : g.dense(8)) || g.random(9), x = e.x, z = e.z, R = (w.evo ? 3.8 : 2.4) * s.area, L = (w.evo ? 3.2 : 2.8) * s.dur;
+      g.lob(h.x, h.z, x, z, .30, [.8, .2, 1.7], () => { g.zone({ x, z, r: R, life: L, dmg: s.dmg * (w.evo ? .58 : 1), pull: w.evo ? 6.5 : 0, slow: .45, evo: w.evo }); g.fx.dec.add(w.evo ? 4 : 0, x, z, R * 1.08, w.evo ? [.20, .20, 1.55] : [.52, .14, 1.6], L); LOOK.splat(g, x, z, R, w.evo); g.src = 'hare'; g.near(x, z, R, o => g.hit(o, s.dmg * 1.2, o.x - x, o.z - z, 7)); g.src = null; g.sfx.play('splat', .6); }); }
   },
   torpedo(w, g, dt, s) {
-    if ((w.t -= dt) > 0) return; w.t = s.cd; const n = s.n + (w.evo ? 2 : 0), c = w.evo ? [1.7, .8, 2.3] : [2.0, 1.6, .5], ch = s.chain + (w.evo ? 7 : 0); let any = false; for (let i = 0; i < n; i++) { const e = g.random(11); if (!e) break; any = true; g.later(i * .055, () => { let cur = e, seen = new Set(); if (e.dead) return; g.fx.bolt([e.x + rnd(-1.5, 1.5), 12, e.z - 3], [e.x, .4, e.z], c, .42, .19, 1.15, .25); for (let q = 0, a = rnd(TAU); q < 5; q++, a += TAU / 5 + rnd(-.3, .3)) { const L = rnd(1.1, 2.1) * s.area; g.fx.bolt([e.x, .4, e.z], [e.x + Math.cos(a) * L, .35, e.z + Math.sin(a) * L], c, .15, .20, .34, .9); } g.fx.p.add({ cell: C.glow, x: e.x, y: .6, z: e.z, s: 2.6 * s.area, grow: .4, life: .12, c: [c[0] * .9, c[1] * .9, c[2] * .9], a: .8 }); g.fx.p.add({ cell: C.star, x: e.x, y: e.y, z: e.z, s: 3.0, grow: .5, life: .11, rot: rnd(TAU), c: [2.6, 2.5, 2.2] }); g.fx.p.add({ cell: C.shock, x: e.x, y: .3, z: e.z, s: 1.8, grow: 1, life: .25, flat: 1, c }); g.fx.light(e.x, 2, e.z, 7, [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], .22); g.near(e.x, e.z, 1.2 * s.area, o => { if (!seen.has(o)) { seen.add(o); g.hit(o, s.dmg, 0, 0, 0); } }); for (let j = 0; j < ch; j++) { let b = null, bd = 25; g.near(cur.x, cur.z, 5, (o, d) => { if (!seen.has(o) && d < bd) { bd = d; b = o; } }); if (!b) break; seen.add(b); g.fx.bolt([cur.x, cur.y, cur.z], [b.x, b.y, b.z], c, .17, .16, .38); g.hit(b, s.dmg * .72, 0, 0, 0); cur = b; } g.sfx.play('zap', .6, rnd(.9, 1.15)); }); } if (any && w.evo) g.gfx.shake(.15);
+    if ((w.t -= dt) > 0) return; w.t = s.cd; const n = s.n + (w.evo ? 2 : 0), c = w.evo ? [1.7, .8, 2.6] : [2.3, 1.7, .4], ch = s.chain + (w.evo ? 7 : 0), src = g.src;
+    for (let i = 0; i < n; i++) { const e = g.random(11); if (!e) break; g.later(i * .05, () => {
+      let cur = e; const seen = new Set(); if (e.dead) return; g.src = src; LOOK.thunder(g, e.x, e.y, e.z, s.area, c, w.evo); if (!i) g.gfx.jolt(w.evo ? .28 : .2); g.near(e.x, e.z, 1.5 * s.area, o => { if (!seen.has(o)) { seen.add(o); g.hit(o, s.dmg, o.x - e.x, o.z - e.z, 6); } });
+      for (let j = 0; j < ch; j++) { let b = null, bd = 25; g.near(cur.x, cur.z, 5, (o, d) => { if (!seen.has(o) && d < bd) { bd = d; b = o; } }); if (!b) break; seen.add(b); g.fx.bolt([cur.x, cur.y, cur.z], [b.x, b.y, b.z], c, .32, .20, .5); g.fx.p.add({ cell: C.spark, x: b.x, y: b.y, z: b.z, s: 2, life: .16, hot: 1.8, rot: rnd(TAU), c }); g.hit(b, s.dmg * .72, 0, 0, 0); cur = b; } g.src = null; g.sfx.play('zap', .6, rnd(.9, 1.15)); }); }
   },
   vampire(w, g, dt, s) {
-    const h = g.hero, R = (w.evo ? 4.4 : 2.7) * s.area; if (!w.dec || w.dec.kill) w.dec = g.fx.dec.add(1, h.x, h.z, R, w.def.c, 1e9, { grow: .4 }); w.dec.x = h.x; w.dec.z = h.z; w.dec.r = w.dec.w = R * (1 + Math.sin(g.t * 5) * .012); w.dec.u.uK.value = Math.max(0, w.t / .4) * .8;
-    if ((w.t -= dt) > 0) return; w.t = s.cd * (w.evo ? .8 : 1); let n = 0; g.near(h.x, h.z, R, e => { g.hit(e, s.dmg * (w.evo ? 2 : 1), e.x - h.x, e.z - h.z, s.kb ? 4.2 : 2.4, { quiet: 1 }); n++; if (w.evo && n < 9) g.fx.p.add({ cell: C.streak, x: e.x, y: 1, z: e.z, vx: (h.x - e.x) * 3, vz: (h.z - e.z) * 3, s: .16, align: .2, life: .3, c: [.4, 1.3, 1.9] }); }); if (w.evo && n) g.heal(Math.min(3, n * .12), true);
+    const h = g.hero, R = (w.evo ? 4.6 : 3.0) * s.area; if (!w.dec || w.dec.kill) w.dec = g.fx.dec.add(1, h.x, h.z, R, w.def.c, 1e9, { grow: .4 }); w.dec.x = h.x; w.dec.z = h.z; w.dec.r = w.dec.w = R * (1 + Math.sin(g.t * 5) * .012); w.dec.u.uK.value = Math.max(0, w.t / .4) * .8;
+    if ((w.t -= dt) > 0) return; w.t = s.cd * (w.evo ? .8 : 1); let n = 0; g.near(h.x, h.z, R, e => { g.hit(e, s.dmg * (w.evo ? 2 : 1), e.x - h.x, e.z - h.z, s.kb ? 4.6 : 2.8, { quiet: 1 }); if (++n < (w.evo ? 9 : 5)) LOOK.drain(g, e); }); if (n || w.evo) LOOK.pulse(g, R, w.evo); if (w.evo && n) g.heal(Math.min(3, n * .12), true);
   },
 };
-export { LEN, clamp, easeOut };

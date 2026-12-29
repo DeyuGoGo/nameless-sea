@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 940" fill="none">
+  <defs>
+    <path id="eddy" d="M-340 510Q-16 52 512 234C749 315 770 394 700 426C586 477 443 282 675 132C808 46 1048 39 1185 57Q1528 92 1700-186"/>
+    <g id="foam" stroke="#849b98">
+      <use href="#eddy"/><use href="#eddy" y="10"/><use href="#eddy" y="18"/><use href="#eddy" y="25"/><use href="#eddy" y="31"/>
+    </g>
+    <pattern id="salt" width="430" height="350" patternUnits="userSpaceOnUse" fill="#edd39c">
+      <circle cx="245" cy="51" r="1.9"/><circle cx="290" cy="180" r="1"/><circle cx="33" cy="189" r="1.6"/><circle cx="375" cy="330" r="1.1"/>
+      <path d="M126 245q0 5 4 5q-4 0-4 6q0-6-4-6q4 0 4-5M378 96q0 7 5 7q-5 0-5 6q0-6-5-6q5 0 5-7"/>
+    </pattern>
+  </defs>
+  <path fill="url(#salt)" d="M0 0h1500v940H0z"/>
+  <g opacity=".3"><use href="#foam" transform="translate(82 -135) rotate(9)"/><use href="#foam" transform="translate(1960 1150) rotate(194)"/></g>
+</svg>
