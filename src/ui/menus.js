@@ -11,7 +11,7 @@ import { $, TOUCH, art, beads, clock, icon, num, pic, seg, show } from './dom.js
 export function title(ui, save, start, buy) {
   const e = $('#title');
   const home = () => {
-    e.innerHTML = `<div class="shade"></div><div class="menu"><h1><img src="assets/ui/logo.webp" alt="無名之海" width="1240" height="452"><i></i></h1><p class="tag"><span>從海面一路沉到海底，</span><span>每個深度都有頭目等你。</span></p>
+    e.innerHTML = `<div class="shade"></div><div class="menu"><h1><img src="assets/ui/logo.webp" alt="誒你在潛水喔" width="2172" height="724"><i></i></h1><p class="tag"><span>從海面一路沉到海底，</span><span>每個深度都有頭目等你。</span></p>
       <div class="acts"><button class="btn big" id="play" type="button">開始</button><div class="s-links"><button class="btn ghost" id="tree" type="button">技能樹</button><button class="btn ghost" id="shop" type="button">珍珠強化<i class="bead"></i>${save.coins}</button></div></div>
       <p class="hint">${save.deep ? `最深紀錄 −${save.deep} m` : TOUCH ? '手指拖曳移動，攻擊是自動的' : '用 WASD 或拖曳移動，攻擊是自動的'}</p></div>`;
     titleSkills(ui, $('#tree'));
