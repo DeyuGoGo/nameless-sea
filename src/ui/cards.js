@@ -1,4 +1,5 @@
 // 卡片：升級三選一、寶箱、進化。每樣東西有自己的插畫和顏色
+import { take } from '../engine/files.js';
 import { WLV, PLV, MAX_W, MAX_P } from '../game/data.js';
 import { $, TOUCH, pic, replay, seg, show } from './dom.js';
 
@@ -11,8 +12,8 @@ const HUE = {
 const file = o => o.def ? `${o.kind[0]}${o.def.icon}` : o.kind;
 const url = n => `assets/card/${n}.webp`;
 const tint = o => { const [c, d] = HUE[o.def?.id || o.kind]; return `--c:${c};--c5:${c}73;--d:${d};--d0:${d}00;--a:url(${url(file(o))})`; };
-/** 插畫先在背景抓好，第一次升級就看得到 */
-export const preload = () => { const no = n => Array.from({ length: n }, (_, i) => i); for (const n of ['frame', 'inside', 'corner', ...'we'.split('').flatMap(t => no(16).map(i => t + i)), ...no(8).map(i => 'p' + i), 'heal', 'coin']) new Image().src = url(n); };
+/** 插畫先在背景抓好，第一次升級就看得到。more 是其他也要先抓的網址 */
+export const preload = (more = []) => { const no = n => Array.from({ length: n }, (_, i) => i); const card = ['frame', 'inside', 'corner', ...'we'.split('').flatMap(t => no(16).map(i => t + i)), ...no(8).map(i => 'p' + i), 'heal', 'coin'].map(url); for (const u of [...card, ...more]) take(u, 'blob').catch(e => console.warn('先抓沒抓到，用到時再抓', e)); };
 
 const nums = t => seg(t).replace(/([+-]?\d[\d.]*%?)/g, '<b>$1</b>');
 const PLAIN = { heal: ['補血', '回復 40 血'], coin: ['珍珠', '得到 25 顆珍珠'] };

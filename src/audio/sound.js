@@ -1,6 +1,7 @@
 // 播放：音效先算好放進緩衝；同一種聲音限制密度，才不會糊成一片
 import { SFX, renderSfx } from './sfx.js';
 import { SR } from './dsp.js';
+import { take } from '../engine/files.js';
 const GAP = { hit: .035, pop: .04, gem: .03, crit: .06, blip: .05, whip: .05, zap: .05, coin: .04, boom: .07, punch: .06 }, PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], TRACKS = ['title', 'act1', 'act2', 'act3', 'boss'];
 export class Sound {
   constructor() { this.buf = {}; this.last = {}; this.live = 0; this.muted = false; this.music = new Music(this);
@@ -22,8 +23,8 @@ export class Sound {
 /** 音樂：每首都是算好的循環檔，換曲時交叉淡接 */
 class Music {
   constructor(s) { this.s = s; this.b = {}; this.want = null; this.idx = null; }
-  async wake() { if (!this.idx) { try { this.idx = await (await fetch(new URL('../../assets/music/index.json', import.meta.url))).json(); } catch (e) { console.warn('沒有音樂', e); this.idx = {}; } } if (this.want) this.go(this.want); }
-  async load(n) { if (!this.b[n]) this.b[n] = fetch(new URL(`../../assets/music/${n}.m4a`, import.meta.url)).then(r => { if (!r.ok) throw new Error('音樂載入失敗 ' + n); return r.arrayBuffer(); }).then(a => this.s.ctx.decodeAudioData(a)); return this.b[n]; }
+  async wake() { if (!this.idx) { try { this.idx = await take(new URL('../../assets/music/index.json', import.meta.url), 'json'); } catch (e) { console.warn('沒有音樂', e); this.idx = {}; } } if (this.want) this.go(this.want); }
+  async load(n) { if (!this.b[n]) this.b[n] = take(new URL(`../../assets/music/${n}.m4a`, import.meta.url), 'arrayBuffer').then(a => this.s.ctx.decodeAudioData(a)); return this.b[n]; }
   async go(n, fade = 1.2) {
     this.want = n; const c = this.s.ctx; if (!c || !this.idx?.[n] || this.now === n) return; let b; try { b = await this.load(n); } catch (e) { console.warn(e); return; } if (this.want !== n || this.now === n) return; this.kill(fade); this.now = n; const s = c.createBufferSource(), g = c.createGain(), L = this.idx[n].loop; s.buffer = b; s.loop = true; s.loopStart = .3; s.loopEnd = .3 + L; g.gain.value = 0; g.gain.linearRampToValueAtTime(1, c.currentTime + fade * .6); s.connect(g).connect(this.s.mg); s.start(0, .06); this.src = s; this.g = g;
     const i = TRACKS.indexOf(n); if (i > 0 && i < 4) { this.load('boss').catch(() => {}); if (i < 3) this.load(TRACKS[i + 1]).catch(() => {}); }

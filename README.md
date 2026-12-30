@@ -61,6 +61,7 @@ python3 tools/serve.py 8124
 | 角色經驗與技能樹 | `src/game/skills.js`、`src/ui/skills.js`、`skills.css` |
 | 選卡、寶箱、進化、暫停的卡片 | `src/ui/cards.js`、`cards.css`、`assets/card/` |
 | 標題會動的主圖 | `src/ui/keyart.js` |
+| 讀檔、沒拿到自動再拿 | `src/engine/files.js`；程式和樣式沒拿到是整頁重來，在 `index.html` 開頭 |
 | 音效、音樂 | `src/audio/`、`tools/music/` |
 
 改之前要知道：

@@ -4,6 +4,7 @@ import { Gfx } from './engine/gfx.js';
 import { Post } from './engine/post.js';
 import { Pace } from './engine/pace.js';
 import { Particles } from './engine/particles.js';
+import { font, take } from './engine/files.js';
 import { loadModels, loadTex } from './engine/models.js';
 import { Creatures } from './engine/creatures.js';
 import { G, updateLights } from './engine/glsl.js';
@@ -33,7 +34,7 @@ const bar = document.querySelector('#load i'), url = p => new URL('../assets/' +
 async function boot() {
   const props = [...new Set(ACTS.flatMap(a => [...a.props, ...a.small].map(p => p.m)))], names = [...ENEMIES.map(e => e.model), ...props, 'chest', 'hero0', 'hero1', 'hero2', 'hero3', 'horse0', 'horse1', 'lady0', 'lady1', 'lady2', 'lady3', ...BEASTS], total = names.length + 14; let n = 0; const step = () => { bar.style.width = ++n / total * 100 + '%'; };
   const T = async (p, o) => { const t = await loadTex(url(p), o); step(); return t; };
-  const [models, reef, ruin, vent, c0, c1, c2, w0, w1, w2, cape, fx, fx2, key] = await Promise.all([loadModels(names, step), T('tex/ground-reef.webp', { repeat: true }), T('tex/ground-ruin.webp', { repeat: true }), T('tex/ground-vent.webp', { repeat: true }), T('tex/cliff-reef.webp', { repeat: true }), T('tex/cliff-ruin.webp', { repeat: true }), T('tex/cliff-vent.webp', { repeat: true }), T('tex/weeds-reef.webp'), T('tex/weeds-ruin.webp'), T('tex/weeds-vent.webp'), T('tex/cape.webp'), T('tex/fx.png', { linear: true }), T('tex/fx2.webp', { linear: true }), KeyArt.load().then(k => (step(), k)), document.fonts.load('40px Anton', '0123')]);
+  const [models, reef, ruin, vent, c0, c1, c2, w0, w1, w2, cape, fx, fx2, key] = await Promise.all([loadModels(names, step), T('tex/ground-reef.webp', { repeat: true }), T('tex/ground-ruin.webp', { repeat: true }), T('tex/ground-vent.webp', { repeat: true }), T('tex/cliff-reef.webp', { repeat: true }), T('tex/cliff-ruin.webp', { repeat: true }), T('tex/cliff-vent.webp', { repeat: true }), T('tex/weeds-reef.webp'), T('tex/weeds-ruin.webp'), T('tex/weeds-vent.webp'), T('tex/cape.webp'), T('tex/fx.png', { linear: true }), T('tex/fx2.webp', { linear: true }), KeyArt.load().then(k => (step(), k)), font('Anton', url('fonts/anton.woff2'), '0123'), ...['logo', 'btn', 'btn2'].map(n => take(url(`ui/${n}.webp`), 'blob'))]); // 最後三張是標題一出現就要用的
   ACTS.forEach((_, i) => useTerrain(i)); useTerrain(0); // 三關地形先算好，換關才不會頓
   const canvas = document.querySelector('#c'), gfx = new Gfx(canvas), post = new Post(gfx), sfx = new Sound(); G.uCaustic.value = causticTex();
   const world = new World(gfx, models, { 'ground-reef': reef, 'ground-ruin': ruin, 'ground-vent': vent, 'cliff-reef': c0, 'cliff-ruin': c1, 'cliff-vent': c2, weeds: [w0, w1, w2] }, post), parts = new Particles(gfx.scene, fx, fx2), ui = new UI(sfx), fxs = new Fx(gfx, parts, post); let hero = new Hero(gfx, { cape, heads: [0, 1, 2, 3].map(i => models['hero' + i]) });
@@ -70,7 +71,7 @@ async function boot() {
     fxs.update(dt, hero.x, hero.z); parts.update(dt, gfx.cam); updateLights(dt); post.update(dt); if (game.state !== 'title') { ui.frame(game, raw); gauge.frame(game); } else key.frame(raw); sfx.tick?.(raw);
   };
   const draw = () => post.render(time), bot = { on: false, f: () => ({ x: 0, z: 0 }) };
-  size(); fxs.v.warm(gfx.r, gfx.cam); title(); preload(); tick(.016); draw(); { const l = document.querySelector('#load'); l.style.opacity = 0; l.style.pointerEvents = 'none'; setTimeout(() => l.remove(), 700); }
+  size(); fxs.v.warm(gfx.r, gfx.cam); title(); preload([...new Set(Object.values(HEROES).flatMap(h => [h.pick, h.tall]))].map(n => url(`ui/${n}.webp`))); tick(.016); draw(); history.replaceState(null, ''); /* 開起來了，重來的次數歸零（index.html） */ { const l = document.querySelector('#load'); l.style.opacity = 0; l.style.pointerEvents = 'none'; setTimeout(() => l.remove(), 700); }
   if (debug) window.D = { game, gfx, post, world, ui, fx: fxs, parts, sfx, save, start, title, tick, draw, bot, THREE, G, get hero() { return hero; }, choose, manual: Q.has('manual') };
   if (Q.has('manual')) return;
   let last = performance.now(), warm = 0; const loop = now => {

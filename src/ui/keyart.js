@@ -1,6 +1,7 @@
 // 標題主圖：一張墨線插畫加上遮罩，做成手繪動畫的樣子：線條一格一格抖、披風擺動、深處的眼睛會睜開眨眼，滑鼠移動有遠近
 // 遮罩（tools/art/title.py 產生）：紅＝披風飄多少、綠＝離鏡頭多近
 import { clamp, damp } from '../util.js';
+import { picture } from '../engine/files.js';
 const FS = `#version 300 es
 precision highp float; uniform sampler2D T,M; uniform vec2 R,P; uniform vec4 F; uniform float t,k; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -15,11 +16,10 @@ void main(){ vec2 s=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R, uv=F.xy+s*F.zw; f
   c*=.955+.09*n(gl_FragCoord.xy*.55+floor(t*6.)*13.); float i=smoothstep(0.,1.,k), ink=smoothstep(.0,.16,i*1.25-.1-n(uv*vec2(5.,9.))*.55-(1.-uv.x)*.30+i*.35); c*=mix(ink,1.,smoothstep(.9,1.,i)); o=vec4(c,1.); }`;
 const VS = '#version 300 es\nvoid main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(p,0.,1.); }';
 const url = n => new URL(`../../assets/ui/${n}.webp`, import.meta.url).href;
-const img = async n => { const i = new Image(); i.src = url(n); await i.decode(); return i; };
 
 export class KeyArt {
   /** 圖先載好，標題一出現就是完整的 */
-  static async load() { const k = new KeyArt(); [k.key, k.mask] = await Promise.all([img('title-key'), img('title-mask')]); k.init(); return k; }
+  static async load() { const k = new KeyArt(); [k.key, k.mask] = await Promise.all([picture(url('title-key')), picture(url('title-mask'))]); k.init(); return k; }
   init() {
     const c = this.el = document.createElement('canvas'); c.className = 'key'; c.setAttribute('aria-hidden', 'true'); this.px = this.py = this.tx = this.ty = 0; this.t = 0; this.k = 0; this.still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     const g = this.g = c.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' }); if (!g) return this.plain();
